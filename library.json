@@ -1,0 +1,26 @@
+{
+  "name": "AgentBridge",
+  "version": "0.1.0",
+  "description": "Firmware SDK for the AgentBridge hardware-AI protocol. Make any Arduino-compatible device discoverable and controllable by AI agents in a few lines of code.",
+  "keywords": ["agentbridge", "ai", "agents", "protocol", "iot", "llm"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Hop89/agentbridge-firmware-sdk"
+  },
+  "authors": [
+    {
+      "name": "Grady May",
+      "url": "https://github.com/Hop89"
+    }
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/Hop89/agentbridge-firmware-sdk",
+  "dependencies": {
+    "ArduinoJson": "^7.0.0"
+  },
+  "frameworks": "*",
+  "platforms": "*",
+  "build": {
+    "srcDir": "src"
+  }
+}
