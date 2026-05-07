@@ -13,15 +13,20 @@ void AgentBridge::capability(
     const char*        permission_level,
     AgentBridgeHandler handler
 ) {
-    _capabilities.push_back({name, description, permission_level, true, handler});
+    _capabilities.push_back({name, description, permission_level, "available", handler, nullptr, nullptr});
 }
 
 void AgentBridge::unavailable(
     const char* name,
     const char* description,
-    const char* permission_level
+    const char* permission_level,
+    const char* availability_reason,
+    const char* error_detail_key,
+    const char* error_detail_value
 ) {
-    _capabilities.push_back({name, description, permission_level, false, nullptr});
+    _capabilities.push_back({name, description, permission_level,
+                              availability_reason, nullptr,
+                              error_detail_key, error_detail_value});
 }
 
 void AgentBridge::meta(const char* key, const char* value) {
@@ -132,7 +137,7 @@ void AgentBridge::_handleListCapabilities() {
         item["name"]               = cap.name;
         item["description"]        = cap.description;
         item["permission_level"]   = cap.permission_level;
-        item["availability"]       = cap.available ? "available" : "unavailable";
+        item["availability"]       = cap.availability;
         item["input_schema"]["type"]  = "object";
         item["output_schema"]["type"] = "object";
     }
@@ -159,20 +164,35 @@ void AgentBridge::_handleExecute(JsonDocument& request) {
         return;
     }
 
-    if (!cap->available || !cap->handler) {
-        _sendResult(requestId, capName, false, output,
-                    "capability_not_implemented",
-                    "Capability is listed for policy visibility but has no implementation.");
+    if (!cap->handler) {
+        // Build the error, optionally including a details key/value pair.
+        JsonDocument errDoc;
+        errDoc["type"]       = "result";
+        errDoc["request_id"] = requestId;
+        errDoc["success"]    = false;
+        errDoc["capability"] = capName;
+        errDoc["output"].to<JsonObject>();
+        JsonObject err  = errDoc["error"].to<JsonObject>();
+        err["code"]    = cap->availability;
+        err["message"] = cap->availability;
+        if (cap->error_detail_key && cap->error_detail_value) {
+            err["details"][cap->error_detail_key] = cap->error_detail_value;
+        }
+        _sendJson(errDoc);
         return;
     }
 
-    bool ok = false;
-    ok = cap->handler(input, output);
-    _sendResult(
-        requestId, capName, ok, output,
-        ok ? nullptr : "execution_failed",
-        ok ? nullptr : "Capability handler returned false."
-    );
+    bool ok = cap->handler(input, output);
+    if (!ok) {
+        // Handlers may write _error_code / _error_message to output for structured errors.
+        const char* errCode = output["_error_code"] | "execution_failed";
+        const char* errMsg  = output["_error_message"] | "Capability handler returned false.";
+        output.remove("_error_code");
+        output.remove("_error_message");
+        _sendResult(requestId, capName, false, output, errCode, errMsg);
+    } else {
+        _sendResult(requestId, capName, true, output, nullptr, nullptr);
+    }
 }
 
 const AgentBridgeCapability* AgentBridge::_findCapability(const char* name) const {

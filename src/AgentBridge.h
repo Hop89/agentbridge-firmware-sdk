@@ -22,8 +22,10 @@ struct AgentBridgeCapability {
     const char*          name;
     const char*          description;
     const char*          permission_level;
-    bool                 available;
+    const char*          availability;       // "available", "unavailable", "addon_required", …
     AgentBridgeHandler   handler;
+    const char*          error_detail_key;   // optional: included in error.details on unavailable execute
+    const char*          error_detail_value;
 };
 
 class AgentBridge {
@@ -43,11 +45,17 @@ public:
     );
 
     // Register a capability that is advertised for planning/policy but not yet
-    // implemented. Returns capability_not_implemented on execute.
+    // implemented, or that requires hardware not currently attached.
+    // availability_reason is emitted verbatim in list_capabilities and used as
+    // error.code when executed. Pass error_detail_key/value to attach a single
+    // key/value pair to error.details (e.g. "addon", "cc1101").
     void unavailable(
         const char* name,
         const char* description,
-        const char* permission_level
+        const char* permission_level,
+        const char* availability_reason  = "unavailable",
+        const char* error_detail_key     = nullptr,
+        const char* error_detail_value   = nullptr
     );
 
     // Add an extra key/value pair to the hello_result metadata object.
